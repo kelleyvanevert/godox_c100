@@ -2,9 +2,10 @@
 // display code), each on or off, rnd and the normal mode, tags on or off, photo sizes
 // and sounds; previewed on nine photos, kept in localStorage,
 // and built into a firmware in the browser (firmware.js) from the template.
-import { buildFirmware, configErrors, cropFor, encodeWav, hexToYuv, sha256, sortedRamp, sizeErrors, slotSamples, tagCells, tagColours, tagWidth, yuvToHex, yuvToRgb } from "./firmware.js?v=202611032234";
-import { paintColours } from "./films.js?v=202611032234";
-import { buildLut, cameraFrame, render } from "./sim.js?v=202611032234";
+import { buildFirmware, configErrors, cropFor, encodeWav, hexToYuv, sha256, sortedRamp, sizeErrors, slotSamples, tagCells, tagColours, tagWidth, yuvToHex, yuvToRgb } from "./firmware.js?v=202612091558";
+import { paintColours } from "./films.js?v=202612091558";
+import { buildLut, cameraFrame, render } from "./sim.js?v=202612091558";
+import { initPixelate, setPixelateLook } from "./pixelate.js?v=202612091558";
 
 // this module's ?v= (tools/bump_site_version.sh), for the JSON it fetches
 const STAMP = new URL(import.meta.url).search;
@@ -183,6 +184,7 @@ function changed({ list = true, palette = false, preview = true } = {}) {
   renderHead();
   renderDownload();
   if (preview) schedulePreview();
+  else updatePixelate();
   save();
 }
 
@@ -1004,14 +1006,39 @@ function schedulePreview() {
   });
 }
 
-async function renderPreview() {
+// The selected look as the firmware gets it (a ramp's colours sorted dark to
+// light), with its tag if that's on and drawable; null if the selection
+// changed while its paint colours loaded.
+async function currentPreset() {
   const p = current();
   const paint = await paintOf(p);
-  if (current() !== p) return;
+  if (current() !== p) return null;
   const drawable = state.tags && [...p.tag].every((ch) => m.font[ch]) && tagWidth(m, p.tag) <= m.tag.cols;
-  // as the firmware gets it: a ramp's colours sorted dark to light
   const preset = { ...sortedRamp(presetOf(p, paint)), tag: drawable ? p.tag : "" };
-  const lut = preset.ramp ? null : buildLut(preset.match, m.wy);
+  return { preset, lut: preset.ramp ? null : buildLut(preset.match, m.wy) };
+}
+
+// The Pixelate your pictures block: the selected look, at the sizes the
+// firmware would be built with.
+function pixelateLook({ preset, lut }) {
+  setPixelateLook({
+    m, preset, lut,
+    sizes: Object.fromEntries(Object.keys(m.sizes).map((aspect) => [aspect, sizeOf(aspect)])),
+    looks: state.slots.map(({ id, tag, name, on }) => ({ id, tag, name, on })),
+    selected: state.selected,
+  });
+}
+
+async function updatePixelate() {
+  const look = await currentPreset();
+  if (look) pixelateLook(look);
+}
+
+async function renderPreview() {
+  const look = await currentPreset();
+  if (!look) return;
+  pixelateLook(look);
+  const { preset, lut } = look;
   document.querySelectorAll(".ed-photo canvas").forEach((canvas, i) => {
     const frame = frames[i];
     if (!frame) return;
@@ -1420,6 +1447,7 @@ async function main() {
   sounds.addEventListener("change", soundEvents);
   sounds.addEventListener("click", soundEvents);
   $("#ed-download").addEventListener("click", download);
+  initPixelate(select, updatePixelate);
   $("#ed-reset-all").addEventListener("click", async () => {
     const sure = confirm("Start over? This forgets your looks, sounds and photos.");
     track("start_over", { confirmed: sure });

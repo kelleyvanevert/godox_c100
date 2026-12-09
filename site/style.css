@@ -1282,3 +1282,225 @@ dialog button {
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+/* ---- pixelate your pictures ---- */
+
+.pixelate > summary {
+  list-style: none;
+  cursor: pointer;
+  max-width: 680px;
+}
+
+.pixelate > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* a pixel plus after the title that turns into a minus */
+.pixelate > summary h2::after {
+  content: "+";
+  display: inline-block;
+  margin-left: 0.5em;
+}
+
+.pixelate[open] > summary h2::after {
+  content: "\2212";
+}
+
+.pixelate > summary h2 {
+  margin-bottom: 0.4em;
+}
+
+.pixelate > summary p {
+  margin: 0;
+}
+
+.pixelate > summary:hover h2,
+.pixelate > summary:focus-visible h2 {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+.px-body {
+  margin-top: 20px;
+}
+
+.px-intro {
+  max-width: 680px;
+}
+
+.px-look,
+.px-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 14px var(--mono);
+}
+
+.px-look {
+  margin-bottom: 16px;
+}
+
+/* as wide as the selected look (editor/pixelate.js sizes it where this
+   isn't supported) */
+.px-look select {
+  field-sizing: content;
+}
+
+.px-drop {
+  position: relative;
+  border: 2px dashed var(--ink);
+  padding: 12px;
+  min-height: 180px;
+}
+
+.px-drop.empty {
+  display: grid;
+}
+
+.editor .px-drop .px-empty {
+  width: 100%;
+  min-height: 160px;
+  border: 0;
+  font: 16px var(--pixel);
+  text-transform: uppercase;
+  background: none;
+  aspect-ratio: auto;
+}
+
+.px-drop.drop {
+  background: #eee;
+  border-style: solid;
+}
+
+.px-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.px-item {
+  position: relative;
+  margin: 0;
+}
+
+.px-item img,
+.px-item .px-ph {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--ar);
+  image-rendering: pixelated;
+  background: #eee;
+  cursor: zoom-in;
+}
+
+.px-item .px-ph {
+  cursor: default;
+}
+
+/* waiting for (or redoing) its look */
+.px-item.busy img,
+.px-item.busy .px-ph {
+  opacity: 0.45;
+}
+
+.px-item.busy::after {
+  content: "\2026";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  aspect-ratio: var(--ar);
+  display: grid;
+  place-items: center;
+  font: 24px var(--pixel);
+  pointer-events: none;
+  animation: px-blink 1s steps(2) infinite;
+}
+
+@keyframes px-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-item.busy::after {
+    animation: none;
+  }
+}
+
+.px-item .px-msg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  aspect-ratio: var(--ar);
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  text-align: center;
+  font-size: 13px;
+  color: #b00;
+}
+
+.px-item figcaption {
+  font: 12px var(--mono);
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor .px-item .px-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 0 7px;
+  font-size: 16px;
+  line-height: 1.3;
+  opacity: 0;
+  transition: opacity 80ms;
+}
+
+.px-item:hover .px-remove,
+.px-item .px-remove:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .editor .px-item .px-remove {
+    opacity: 1;
+  }
+}
+
+.editor .px-add {
+  border-style: dashed;
+  aspect-ratio: 3 / 2;
+  font: 14px var(--pixel);
+  text-transform: uppercase;
+}
+
+.px-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 16px;
+}
+
+.px-status {
+  margin-left: auto;
+  font: 13px var(--mono);
+}
+
+@media (max-width: 760px) {
+  .px-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .px-status {
+    margin-left: 0;
+  }
+}
