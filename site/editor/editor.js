@@ -2,10 +2,10 @@
 // display code), each on or off, rnd and the normal mode, tags on or off, photo sizes
 // and sounds; previewed on nine photos, kept in localStorage,
 // and built into a firmware in the browser (firmware.js) from the template.
-import { buildFirmware, configErrors, cropFor, encodeWav, hexToYuv, sha256, sortedRamp, sizeErrors, slotSamples, tagCells, tagColours, tagWidth, yuvToHex, yuvToRgb } from "./firmware.js?v=202612091558";
-import { paintColours } from "./films.js?v=202612091558";
-import { buildLut, cameraFrame, render } from "./sim.js?v=202612091558";
-import { initPixelate, setPixelateLook } from "./pixelate.js?v=202612091558";
+import { buildFirmware, configErrors, cropFor, encodeWav, hexToYuv, sha256, sortedRamp, sizeErrors, slotSamples, tagCells, tagColours, tagWidth, yuvToHex, yuvToRgb } from "./firmware.js?v=202612291534";
+import { paintColours } from "./films.js?v=202612291534";
+import { buildLut, cameraFrame, render } from "./sim.js?v=202612291534";
+import { initPixelate, setPixelateLook } from "./pixelate.js?v=202612291534";
 
 // this module's ?v= (tools/bump_site_version.sh), for the JSON it fetches
 const STAMP = new URL(import.meta.url).search;
@@ -1123,16 +1123,24 @@ async function photoEvents(e) {
 }
 
 // The page's photo viewer (main.js), with the photos as the preset renders
-// them; the arrow keys step through all of them.
+// them, and as they were before it; the arrow keys step through all of them.
 function showLarge(canvas) {
   if (!window.viewer) return;
   const canvases = [...document.querySelectorAll(".ed-photo canvas")].filter((c) => c._out);
-  const photos = canvases.map((cv) => () => {
+  const url = (image, type) => {
     const c = document.createElement("canvas");
-    c.width = cv._out.width;
-    c.height = cv._out.height;
-    c.getContext("2d").putImageData(cv._out, 0, 0);
-    return { src: c.toDataURL(), ar: c.width / c.height };
+    c.width = image.width;
+    c.height = image.height;
+    c.getContext("2d").putImageData(image, 0, 0);
+    return c.toDataURL(type);
+  };
+  const photos = canvases.map((cv) => () => {
+    const frame = frames[+cv.closest(".ed-photo").dataset.i];
+    return {
+      src: url(cv._out),
+      original: frame && url(frame, "image/jpeg"),
+      ar: cv._out.width / cv._out.height,
+    };
   });
   window.viewer.open(photos, Math.max(0, canvases.indexOf(canvas)));
 }

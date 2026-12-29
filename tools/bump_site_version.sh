@@ -6,5 +6,6 @@
 set -e
 cd "$(dirname "$0")/.."
 v=$(date +%Y%m%d%H%M)
-sed -i '' -E "s/\?v=[0-9]+/?v=$v/g" site/index.html site/editor/editor.js site/editor/sim.js site/editor/films.js
+sed -i '' -E "s/\?v=[0-9]+/?v=$v/g" site/index.html site/editor/editor.js site/editor/sim.js site/editor/films.js \
+    site/editor/dither.js site/editor/pixelate.js site/editor/pixelate-worker.js
 echo "site version $v"

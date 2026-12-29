@@ -26,7 +26,7 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&family=Tiny5&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=202612091558" />
+    <link rel="stylesheet" href="style.css?v=202612291534" />
     <script>
         !function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="vu pu gu mu init Gu Qu Hu Wu Xu il Vu Yu ju oc ac lc uc cc hc capture getExtension Zu hu gc calculateEventProperties vc register register_once register_for_session unregister unregister_for_session zu mc getFeatureFlag getFeatureFlagPayload getFeatureFlagResult getAllFeatureFlags isFeatureEnabled reloadFeatureFlags updateFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSurveysLoaded onSessionId getSurveys getActiveMatchingSurveys onActiveMatchingSurveysChanged renderSurvey displaySurvey cancelPendingSurvey canRenderSurvey canRenderSurveyAsync wc identify setPersonProperties unsetPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset kc shutdown setIdentity clearIdentity get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException addExceptionStep captureLog startExceptionAutocapture stopExceptionAutocapture loadToolbar get_property getSessionProperty yc nc createPersonProfile setInternalOrTestUser bc xu ku opt_in_capturing opt_out_capturing Su has_opted_in_capturing has_opted_out_capturing get_explicit_consent_status is_capturing clear_opt_in_out_capturing tc debug nl Os getPageViewId captureTraceFeedback captureTraceMetric Du".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
         posthog.init('phc_tHquL9f2xC6DZRt45BhfYsKcKfhDk3fiQfjbA7MWH6bR', {
@@ -224,7 +224,8 @@
               <div class="ed-preview">
                 <div class="ed-photos" id="ed-photos"></div>
                 <p class="note">
-                  Hover a photo to see the original, or click on it to inspect it at a larger size.
+                  Hover a photo to see the original, or click on it to inspect it at a larger size
+                  (where you can switch to the original too).
                   You can also drop your own pictures in the grid to preview them.
                   (Your pictures stay on your computer, by the way.)
                 </p>
@@ -271,22 +272,53 @@
             the look's tag if that's on. Then download them all in one zip, with the same file names.
             (Your pictures stay on your computer here too.)
           </p>
-          <label class="px-look">
-            Look
-            <select id="px-look-select"></select>
-          </label>
+          <p class="px-intro">
+            The camera only has the time for one kind of dithering, but your browser isn't in a
+            hurry, so here you can pick another: blue noise (a fine grain in place of the
+            camera's crosshatch), Floyd&ndash;Steinberg (no pattern, and the colours mix too), or
+            <a href="https://www.cada.art/columns/untitled">Teddy-Beau</a> by diid, which dithers
+            a picture a number of ways and keeps, pixel by pixel, the one with the most contrast.
+            That one's made for prints and can be a bit much on a colour picture, so there's also
+            one halfway between it and the camera's.
+          </p>
+          <p class="px-intro">
+            Pixels is how fine the look gets: the camera's own size, that with 1.5, 2 or 4 times
+            as many pixels each way, or every pixel of your picture, nothing cropped (often very fine,
+            and it takes a bit longer). Enlarge then makes the pixels of the result bigger, to see
+            them better.
+          </p>
+          <div class="px-options">
+            <label class="px-look">
+              Look
+              <select id="px-look-select"></select>
+            </label>
+            <label>
+              Dithering
+              <select id="px-dither"></select>
+            </label>
+            <label>
+              Pixels
+              <select id="px-res">
+                <option value="1">as the camera's</option>
+                <option value="1.5">1.5&times; finer</option>
+                <option value="2">2&times; finer</option>
+                <option value="4">4&times; finer</option>
+                <option value="own">the picture's own, uncropped</option>
+              </select>
+            </label>
+            <label>
+              Enlarge
+              <select id="px-scale">
+                <option value="1">no</option>
+                <option value="2">2&times;</option>
+                <option value="4">4&times;</option>
+              </select>
+            </label>
+          </div>
           <div class="px-drop" id="px-drop"></div>
           <input type="file" id="px-input" accept="image/*,.heic,.heif" multiple hidden />
           <div class="px-bar">
             <button type="button" id="px-clear">Clear all</button>
-            <label class="px-scale">
-              Size
-              <select id="px-scale">
-                <option value="1">as the camera saves them</option>
-                <option value="2">2&times; bigger</option>
-                <option value="4">4&times; bigger</option>
-              </select>
-            </label>
             <span class="px-status" id="px-status"></span>
             <button type="button" class="button" id="px-export">Download zip</button>
           </div>
@@ -312,17 +344,22 @@
           <a href="https://github.com/DonaldLSayers/godox_c100">Donald Sayers' fork</a>.<br />
           The Game Boy Camera look follows <a href="https://github.com/untoxa/gb-photo">gb-photo</a> by Toxa and the Pan Docs
           reference, through the maths in <a href="https://donaldsayers.com">Donald Sayers</a>'
-          <a href="https://github.com/DonaldLSayers/PixelBoy-ESP32-P4X-EYE">PixelBoy</a>.
+          <a href="https://github.com/DonaldLSayers/PixelBoy-ESP32-P4X-EYE">PixelBoy</a>.<br />
+          The Teddy-Beau dithering is <a href="https://www.cada.art/columns/untitled">diid's algorithm</a>,
+          fitted to the camera's looks.
         </p>
       </footer>
     </main>
 
     <dialog id="viewer" aria-label="Photo">
-      <form method="dialog"><button aria-label="Close">&times;</button></form>
+      <form method="dialog">
+        <button type="button" class="viewer-original" aria-pressed="false" title="Switch between the original and the effect (O)" hidden>Original</button>
+        <button aria-label="Close">&times;</button>
+      </form>
       <img alt="" />
     </dialog>
 
-    <script src="main.js?v=202612091558"></script>
-    <script type="module" src="editor/editor.js?v=202612091558"></script>
+    <script src="main.js?v=202612291534"></script>
+    <script type="module" src="editor/editor.js?v=202612291534"></script>
   </body>
 </html>

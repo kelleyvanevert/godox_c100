@@ -1,9 +1,14 @@
 // Pixelate your pictures: any number of the visitor's own pictures, given the
 // look selected in the editor (as the camera would make them: cropped to the
-// nearest aspect setting, at its size, with the tag if that's on), then
-// downloaded as one zip with their own file names. A few workers
-// (pixelate-worker.js) do the decoding, the look and the encoding; each
-// picture's camera-size frame is kept, so a new look only re-renders.
+// nearest aspect setting, at its size, with the tag if that's on; dithered the
+// camera's way or another, dither.js), then
+// downloaded as one zip with their own file names. Or with finer pixels: the
+// camera's frame at 1.5, 2 or 4 times its size, or the picture at its own size,
+// uncropped; and then, if wanted, with those pixels made bigger. A few workers
+// (pixelate-worker.js) do the decoding, the look and the encoding; a picture's
+// frame is kept if it isn't too big, so a new look only re-renders.
+import { DITHERS } from "./dither.js?v=202612291534";
+
 const STAMP = new URL(import.meta.url).search;
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -15,14 +20,25 @@ const EXTS = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 let look = null; // { m, sizes, preset, lut, key, sizesKey }
 let onSelect = () => {};
 let refresh = async () => {};
-let items = []; // { id, file, name, type, frame, frameKey, before, out, url, crc, key, busy, error }
+// frame, frameKey: the picture as the camera frames it, if kept; before,
+// beforeKey: that as a JPEG, for showing it before the look; own: the picture
+// itself, for the same at its own size; out, url, crc, key, dims, scaled: what
+// the worker last made of it
+let items = []; // { id, file, name, type, frame, frameKey, before, beforeKey, own, out, url, crc, key, dims, scaled, busy, error }
 let pool = null; // workers, each with .job while busy
 let exporting = false;
 let waiting = [];
 let nextId = 1;
 
+// Pixels: how fine the look is, the camera's size (1), 1.5, 2 or 4 times it, or
+// "own": the picture's own size. Enlarge: how many times bigger its pixels are
+// made afterwards.
+const res = () => $("#px-res").value;
+const own = () => res() === "own";
 const scale = () => +$("#px-scale").value;
-const wanted = () => (look ? `${look.key}|${scale()}` : null);
+const frameWanted = () => `${look.sizesKey}|${res()}`;
+const dither = () => $("#px-dither").value;
+const wanted = () => (look ? `${look.key}|${dither()}|${res()}|${scale()}` : null);
 const isDone = (it) => it.error || it.key === wanted();
 const supported = () => typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined";
 
@@ -59,6 +75,7 @@ export function initPixelate(select, refreshLook) {
   onSelect = select;
   refresh = refreshLook;
   const box = $("#pixelate");
+  $("#px-dither").innerHTML = DITHERS.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
   if (!supported()) {
     $("#px-drop").innerHTML = `<p class="px-empty">Sorry, this browser can't do this. A recent Chrome, Firefox or Safari can.</p>`;
     return;
@@ -76,11 +93,17 @@ export function initPixelate(select, refreshLook) {
     fitSelect(e.target);
     onSelect(e.target.value);
   });
-  $("#px-scale").addEventListener("change", () => {
+  $("#px-dither").addEventListener("change", () => {
     renderItems();
     pump();
-    track("scale", { scale: scale() });
+    track("dither", { dither: dither() });
   });
+  for (const id of ["px-res", "px-scale"])
+    $(`#${id}`).addEventListener("change", () => {
+      renderItems();
+      pump();
+      track("scale", { res: res(), scale: scale() });
+    });
   $("#px-clear").addEventListener("click", () => {
     for (const it of items) forget(it);
     items = [];
@@ -142,6 +165,7 @@ function add(files, via) {
 
 function forget(it) {
   if (it.before) URL.revokeObjectURL(it.before);
+  if (it.own) URL.revokeObjectURL(it.own);
   if (it.url) URL.revokeObjectURL(it.url);
   it.gone = true;
 }
@@ -170,17 +194,20 @@ function pump() {
     if (w.job) continue;
     const it = items.find((x) => !x.busy && !isDone(x));
     if (!it) break;
-    const needFrame = it.frameKey !== look.sizesKey;
+    const needFrame = it.frameKey !== frameWanted();
     it.busy = true;
-    w.job = { it, key, frameKey: look.sizesKey };
+    w.job = { it, key, frameKey: frameWanted() };
     w.postMessage({
       id: it.id,
       file: needFrame ? it.file : undefined,
       frame: needFrame ? undefined : it.frame,
+      before: !own() && it.beforeKey !== frameWanted(),
+      res: own() ? "own" : +res(),
       m: look.m,
       sizes: look.sizes,
       preset: look.preset,
       lut: look.lut,
+      dither: dither(),
       scale: scale(),
       type: it.type,
     });
@@ -199,10 +226,11 @@ function finished(w, res) {
       if (res.frame) [it.frame, it.frameKey] = [res.frame, frameKey];
       if (res.before) {
         if (it.before) URL.revokeObjectURL(it.before);
-        it.before = URL.createObjectURL(res.before);
+        [it.before, it.beforeKey] = [URL.createObjectURL(res.before), frameKey];
       }
       if (it.url) URL.revokeObjectURL(it.url);
       [it.out, it.url, it.crc, it.key] = [res.blob, URL.createObjectURL(res.blob), res.crc, key];
+      [it.dims, it.scaled] = [[res.width, res.height], res.scale];
     }
     renderItem(it);
   }
@@ -218,9 +246,9 @@ function settle() {
 
 function itemHtml(it) {
   const state = it.error ? "error" : isDone(it) ? "" : "busy";
-  const [w, h] = it.frame ? [it.frame.width, it.frame.height] : [3, 2];
+  const [w, h] = it.dims ?? [3, 2];
   return `
-    <figure class="px-item ${state}" data-id="${it.id}" style="--ar: ${w} / ${h}">
+    <figure class="px-item ${state} ${res() === "1" ? "" : "fine"}" data-id="${it.id}" style="--ar: ${w} / ${h}">
       ${it.url ? `<img src="${it.url}" alt="${esc(it.name)}" />` : `<div class="px-ph"></div>`}
       ${it.error ? `<span class="px-msg">Couldn't read this picture</span>` : ""}
       <figcaption title="${esc(it.name)}">${esc(it.name)}</figcaption>
@@ -247,12 +275,14 @@ function renderItems() {
 function renderStatus() {
   const todo = items.filter((x) => !isDone(x)).length;
   const bad = items.filter((x) => x.error).length;
+  const capped = items.filter((x) => !x.error && isDone(x) && x.scaled < scale()).length;
   const n = items.length;
   $("#px-status").textContent = !n
     ? ""
     : `${n} picture${n === 1 ? "" : "s"}` +
       (todo ? ` · ${todo} to go…` : "") +
-      (bad ? ` · ${bad} couldn't be read` : "");
+      (bad ? ` · ${bad} couldn't be read` : "") +
+      (capped ? ` · ${capped} too big to enlarge that much` : "");
   const ok = n - bad;
   const btn = $("#px-export");
   btn.disabled = !ok || exporting;
@@ -260,19 +290,24 @@ function renderStatus() {
   $("#px-clear").disabled = !n;
 }
 
+// A picture before the look: as the worker cropped it for the camera's frame,
+// or the picture itself.
+const beforeOf = (it) => (own() ? (it.own ??= URL.createObjectURL(it.file)) : it.before);
+
 // Hover a picture to see it before the look, as in the editor.
 function hover(e) {
   const img = e.target.closest?.(".px-item img");
   if (!img) return;
   const it = items.find((x) => x.id === +img.closest(".px-item").dataset.id);
-  const src = e.type === "mouseover" ? it?.before : it?.url;
+  if (!it || !isDone(it)) return;
+  const src = e.type === "mouseover" ? beforeOf(it) : it.url;
   if (src) img.src = src;
 }
 
 function showLarge(id) {
   if (!window.viewer) return;
   const shown = items.filter((x) => x.url);
-  const photos = shown.map((x) => () => ({ src: x.url, ar: x.frame.width / x.frame.height }));
+  const photos = shown.map((x) => () => ({ src: x.url, original: isDone(x) ? beforeOf(x) : undefined, ar: x.dims[0] / x.dims[1] }));
   window.viewer.open(photos, Math.max(0, shown.findIndex((x) => x.id === id)));
 }
 
@@ -303,7 +338,7 @@ async function exportZip() {
     a.download = `pixelated-${look.tag || "c100"}.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-    track("export", { count: files.length, scale: scale(), tag: look.tag });
+    track("export", { count: files.length, res: res(), scale: scale(), dither: dither(), tag: look.tag });
   } finally {
     exporting = false;
     renderStatus();

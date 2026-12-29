@@ -113,27 +113,54 @@
   // The photo viewer: viewer.open(photos, i) shows photos[i] large, and the
   // left and right arrow keys step through the rest. A photo is a function
   // returning { src, ar } (ar: its aspect ratio), so the editor can hand in
-  // its previews without rendering them all up front.
+  // its previews without rendering them all up front. With an original too
+  // ({ src, original, ar }: the picture before its effect), the Original
+  // button (or the O key) switches between the two.
   const gallery = document.querySelector(".gallery");
   const dialog = document.getElementById("viewer");
   if (dialog.showModal) {
     const big = dialog.querySelector("img");
+    const toggle = dialog.querySelector(".viewer-original");
     let photos = [];
     let at = 0;
+    let now = {};
+    let original = false;
+    // the original stays on while stepping, for the photos that have one
+    const paint = () => {
+      const on = original && !!now.original;
+      big.src = on ? now.original : now.src;
+      big.classList.toggle("original", on);
+      toggle.hidden = !now.original;
+      toggle.setAttribute("aria-pressed", on);
+    };
     const show = (i) => {
       at = (i + photos.length) % photos.length;
-      const { src, ar } = photos[at]();
-      big.src = src;
-      big.style.setProperty("--ar", ar);
+      now = photos[at]();
+      big.style.setProperty("--ar", now.ar);
+      paint();
     };
+    const flip = (via) => {
+      if (!now.original) return;
+      original = !original;
+      paint();
+      track("viewer_original", { on: original, via });
+    };
+    toggle.addEventListener("click", () => flip("button"));
+    // a picture with more pixels than there's room for can't be shown pixel
+    // for pixel, so smoothly
+    big.addEventListener("load", () => {
+      big.classList.toggle("fine", big.naturalWidth > big.clientWidth * devicePixelRatio * 1.5);
+    });
     window.viewer = {
       open(list, i) {
         photos = list;
+        original = false;
         show(i);
         if (!dialog.open) dialog.showModal();
       },
     };
     dialog.addEventListener("keydown", (e) => {
+      if (e.key === "o" || e.key === "O") return flip("key");
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       e.preventDefault();
       show(at + (e.key === "ArrowLeft" ? -1 : 1));

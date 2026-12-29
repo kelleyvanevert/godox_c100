@@ -4,7 +4,7 @@
 // tone), sharpened, plus its dither offset; the block's Y, U, V looked up in
 // a 33x33x33 table of nearest match colours (or for a ramp, the even shade
 // of its luma), painted with the paint colour at that index; then the tag.
-import { cropFor, ditherTable, lumaMap, sharpenWeight, tagCells, tagColours, yuvToRgb } from "./firmware.js?v=202612091558";
+import { cropFor, ditherTable, lumaMap, sharpenWeight, tagCells, tagColours, yuvToRgb } from "./firmware.js?v=202612291534";
 
 const N = 33;
 
@@ -51,24 +51,22 @@ export function cameraFrame(m, sizes, img) {
   return ctx.getImageData(0, 0, size[0], size[1]);
 }
 
-// A look on the camera's planes, as tools/sim_look.py (the exact reference;
-// tools/look_check.mjs checks this against it): Y per pixel (w x h), U, V per
-// 2x2 block (w/2 x h/2 pairs); p a preset as the firmware gets it (firmware.js
-// sortedRamp: a ramp's colours dark to light); lut = buildLut(p.match) unless a
-// ramp. Returns the colour index per 2x2 block (a 4x4 block's four alike).
-export function lookBlocks(Y, UV, w, h, p, lut) {
+// The camera's blocks before the dither, from its planes: Y per pixel (w x h),
+// U, V per 2x2 block (w/2 x h/2 pairs); p a preset as the firmware gets it.
+// Per block (2x2, or 4x4; bw x bh of them, k 2x2 blocks wide) its mean luma
+// through the look's luma map and sharpened (ys, not clamped yet), and its
+// mean U and V (us, vs).
+export function blockValues(Y, UV, w, h, p) {
   const s = p.pixel ?? 2;
   const k = s >> 1;
   const bw = Math.floor(w / s);
   const bh = Math.floor(h / s);
   const ymap = lumaMap(p);
-  const dither = ditherTable(p);
   const wgt = sharpenWeight(p);
-  const n = p.match.length;
-  const out = new Uint8Array((w >> 1) * (h >> 1));
+  const ys = new Int32Array(bw * bh);
+  const us = new Int32Array(bw * bh);
+  const vs = new Int32Array(bw * bh);
   const row = new Int32Array(bw);
-  const us = new Int32Array(bw);
-  const vs = new Int32Array(bw);
   for (let by = 0; by < bh; by++) {
     for (let bx = 0; bx < bw; bx++) {
       let ysum = 0, usum = 0, vsum = 0;
@@ -81,21 +79,41 @@ export function lookBlocks(Y, UV, w, h, p, lut) {
           vsum += UV[i + 1];
         }
       row[bx] = ymap[ysum >> (s === 2 ? 2 : 4)];
-      us[bx] = usum >> (s === 2 ? 0 : 2);
-      vs[bx] = vsum >> (s === 2 ? 0 : 2);
+      us[by * bw + bx] = usum >> (s === 2 ? 0 : 2);
+      vs[by * bw + bx] = vsum >> (s === 2 ? 0 : 2);
     }
     for (let bx = 0; bx < bw; bx++) {
       let y = row[bx];
       if (wgt) y += ((2 * y - row[Math.max(bx - 1, 0)] - row[Math.min(bx + 1, bw - 1)]) * wgt) >> 7;
-      y = Math.max(0, Math.min(255, y + dither[(by & 3) * 4 + (bx & 3)]));
-      const q = (y + 4) >> 3;
-      const idx = p.ramp
-        ? Math.min(n - 1, (8 * q * n) >> 8)
-        : lut[(q * N + ((us[bx] + 4) >> 3)) * N + ((vs[bx] + 4) >> 3)];
+      ys[by * bw + bx] = y;
+    }
+  }
+  return { k, bw, bh, ys, us, vs };
+}
+
+// The nearest match colour to a Y, U, V (0..255 each), as the camera looks it
+// up: in the bins of lut = buildLut(p.match).
+export const lutAt = (lut, y, u, v) => lut[(((y + 4) >> 3) * N + ((u + 4) >> 3)) * N + ((v + 4) >> 3)];
+
+// A look on the camera's planes, as tools/sim_look.py (the exact reference;
+// tools/look_check.mjs checks this against it): the planes and p as
+// blockValues takes them (a ramp's colours dark to light, firmware.js
+// sortedRamp); lut = buildLut(p.match) unless a ramp. Returns the colour index
+// per 2x2 block (a 4x4 block's four alike).
+// The camera's dither is ditherTable(p), 4 offsets wide; dither.js hands in
+// other tables (dither: the luma offsets row by row, dn: its width and height).
+export function lookBlocks(Y, UV, w, h, p, lut, dither = ditherTable(p), dn = 4) {
+  const { k, bw, bh, ys, us, vs } = blockValues(Y, UV, w, h, p);
+  const n = p.match.length;
+  const out = new Uint8Array((w >> 1) * (h >> 1));
+  for (let by = 0; by < bh; by++)
+    for (let bx = 0; bx < bw; bx++) {
+      const i = by * bw + bx;
+      const y = Math.max(0, Math.min(255, ys[i] + dither[(by % dn) * dn + (bx % dn)]));
+      const idx = p.ramp ? Math.min(n - 1, (8 * ((y + 4) >> 3) * n) >> 8) : lutAt(lut, y, us[i], vs[i]);
       for (let dy = 0; dy < k; dy++)
         for (let dx = 0; dx < k; dx++) out[(k * by + dy) * (w >> 1) + k * bx + dx] = idx;
     }
-  }
   return out;
 }
 
@@ -127,11 +145,13 @@ export function planes(frame) {
 }
 
 // frame: ImageData at camera size; p: the look as the firmware gets it, plus
-// its tag ("" for none); returns a new ImageData.
-export function render(m, frame, p, lut) {
+// its tag ("" for none); returns a new ImageData. blocksOf: another dithering
+// method than the camera's (dither.js), as (frame, Y, UV, p, lut) => what
+// lookBlocks returns.
+export function render(m, frame, p, lut, blocksOf) {
   const { width: w, height: h } = frame;
   const { Y, UV } = planes(frame);
-  const blocks = lookBlocks(Y, UV, w, h, p, lut);
+  const blocks = blocksOf ? blocksOf(frame, Y, UV, p, lut) : lookBlocks(Y, UV, w, h, p, lut);
   const bw = w >> 1;
   const paint = p.paint.map(yuvToRgb);
   if (p.tag) {

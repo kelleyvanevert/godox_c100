@@ -335,10 +335,37 @@ dialog img {
   image-rendering: pixelated;
 }
 
+/* the original, and a picture that's shown smaller than it is (one at its own
+   size): smoothly */
+dialog img.original,
+dialog img.fine {
+  image-rendering: auto;
+}
+
 dialog form {
   position: absolute;
   top: -18px;
   right: -18px;
+  display: flex;
+  gap: 8px;
+}
+
+/* shows the picture before its effect while it's pressed in */
+dialog .viewer-original {
+  width: auto;
+  padding: 0 12px;
+  font: 14px/1 var(--pixel);
+  text-transform: uppercase;
+}
+
+dialog .viewer-original[hidden] {
+  display: none;
+}
+
+dialog .viewer-original[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--ink);
 }
 
 dialog button {
@@ -1329,16 +1356,18 @@ dialog button {
   max-width: 680px;
 }
 
-.px-look,
-.px-scale {
+.px-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+
+.px-options label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font: 14px var(--mono);
-}
-
-.px-look {
-  margin-bottom: 16px;
 }
 
 /* as wide as the selected look (editor/pixelate.js sizes it where this
@@ -1401,6 +1430,11 @@ dialog button {
 }
 
 /* waiting for (or redoing) its look */
+/* with finer pixels than the camera's the look is finer than the grid can show */
+.px-item.fine img {
+  image-rendering: auto;
+}
+
 .px-item.busy img,
 .px-item.busy .px-ph {
   opacity: 0.45;
